@@ -1935,3 +1935,13 @@ body {
 .cust-flag { font-size:18px; line-height:1.2; flex-shrink:0; }
 .cust-cname { font-size:12.5px; font-weight:700; color:var(--text); line-height:1.3; word-break:break-word; }
 .cust-country { font-size:10.5px; color:var(--muted); margin-top:2px; }
+
+
+/* Sekmelerde kartlar sıkışıp kesilmesin: içerik taşarsa sekme kaydırılır (Order sekmesi hariç) */
+.tab-content:not(#tab-order) > * { flex-shrink: 0; }
+.cx-row { display:grid; grid-template-columns:160px 1fr; gap:8px 12px; align-items:center; margin-bottom:8px; }
+.cx-row label { font-size:11px; font-weight:600; color:var(--muted); }
+.cx-sum { margin-top:10px; padding:10px 12px; background:var(--gold-light); border:1px solid var(--gold); border-radius:var(--r-sm); font-size:11.5px; line-height:1.9; }
+.cx-sum div { display:flex; justify-content:space-between; }
+.cx-sum .cx-total { font-weight:700; font-size:13px; border-top:1px solid var(--border); margin-top:4px; padding-top:4px; }
+@media (max-width:560px){ .cx-row { grid-template-columns:1fr; } }

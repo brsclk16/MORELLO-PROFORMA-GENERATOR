@@ -2975,7 +2975,7 @@ function showTab(tab) {
   document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',tabs[i]===tab));
   document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
   document.getElementById('tab-'+tab).classList.add('active');
-  if(tab==='container') { updateContainer(); renderFreightQuotes(); }
+  if(tab==='container') { updateContainer(); renderFreightQuotes(); cxLoad(); }
   if(tab==='catalog-editor') renderCustomProducts();
   if(tab==='history') renderHistory();
   if(tab==='reports') renderReport('all');
@@ -4067,6 +4067,72 @@ function addFreightQuote() {
 function deleteFreightQuote(i) {
   const q = getFreightQuotes(); q.splice(i,1); saveFreightQuotes(q); renderFreightQuotes();
 }
+
+// ── Container sekmesinden fiyat girişi: Details'teki alanlarla çift yönlü bağlı ──
+function cxLoad() {
+  const t = document.getElementById('cx-term'), src = document.getElementById('pfPriceTerm');
+  if(!t || !src) return;
+  if(!t.options.length) t.innerHTML = src.innerHTML;
+  t.value = src.value;
+  const g = function(id){ const v = document.getElementById(id)?.value; return v==null?'':v; };
+  document.getElementById('cx-container').value = g('pfContainerFee');
+  document.getElementById('cx-freight').value = g('pfFreight');
+  document.getElementById('cx-insurance').value = g('pfInsurance');
+  cxToggle(); cxSummary();
+}
+function cxToggle() {
+  const term = document.getElementById('cx-term')?.value || 'EXW';
+  const f = document.getElementById('cx-freight-row'), i = document.getElementById('cx-insurance-row');
+  if(f) f.style.display = FREIGHT_TERMS.has(term) ? '' : 'none';
+  if(i) i.style.display = INSURANCE_TERMS.has(term) ? '' : 'none';
+}
+function cxApply() {
+  const term = document.getElementById('cx-term').value;
+  document.getElementById('pfPriceTerm').value = term;
+  updateIncotermFields();              // yeni şartta geçersiz navlun/sigorta alanlarını temizler
+  cxToggle();
+  const set = function(id, v){ const el = document.getElementById(id); if(el) el.value = v; };
+  set('pfContainerFee', document.getElementById('cx-container').value);
+  if(FREIGHT_TERMS.has(term)) set('pfFreight', document.getElementById('cx-freight').value);
+  if(INSURANCE_TERMS.has(term)) set('pfInsurance', document.getElementById('cx-insurance').value);
+  refreshDepositMini();
+  cxSummary();
+}
+function cxSummary() {
+  const el = document.getElementById('cx-summary'); if(!el) return;
+  if(!orderItems.length) { el.innerHTML = '<div><span>Önce siparişe ürün ekle.</span></div>'; return; }
+  const sym = currency==='TRY'?'₺':currency==='EUR'?'€':'$';
+  const goods = orderItems.reduce((s,i)=>s+i.unitPrice*i.qty,0);
+  const sd = getSpecialDiscount(goods);
+  const net = goods - sd.amount;
+  const fi = getFreightInsurance();
+  const total = net + fi.freight + fi.insurance + fi.containerFee;
+  const term = document.getElementById('pfPriceTerm')?.value || 'EXW';
+  const row = function(k,v,cls){ return '<div'+(cls?' class="'+cls+'"':'')+'><span>'+k+'</span><span>'+v+'</span></div>'; };
+  el.innerHTML = row('Mal bedeli', sym+goods.toFixed(2))
+    + (sd.amount>0 ? row('Özel indirim', '− '+sym+sd.amount.toFixed(2)) : '')
+    + (fi.containerFee>0 ? row('Konteyner bedeli', sym+fi.containerFee.toFixed(2)) : '')
+    + (fi.freight>0 ? row('Navlun', sym+fi.freight.toFixed(2)) : '')
+    + (fi.insurance>0 ? row('Sigorta', sym+fi.insurance.toFixed(2)) : '')
+    + row(term+' Toplam', sym+total.toFixed(2), 'cx-total')
+    + row('Kapora (%30)', sym+(total*0.3).toFixed(2))
+    + row('Bakiye (%70)', sym+(total*0.7).toFixed(2));
+}
+// Navlun teklifini (kendi para biriminden siparişin para birimine çevirerek) proformaya aktar
+function applyFreightQuote(i) {
+  const q = getFreightQuotes()[i]; if(!q) return;
+  const fx = getLockedFX();
+  const rate = function(c){ return c==='EUR'?fx.eurTry : c==='USD'?fx.usdTry : 1; };
+  let price = q.price;
+  if(q.cur !== currency) price = Math.round(q.price*rate(q.cur)/rate(currency)*100)/100;
+  const termEl = document.getElementById('pfPriceTerm');
+  if(!FREIGHT_TERMS.has(termEl.value)) termEl.value = 'CFR';
+  updateIncotermFields();
+  document.getElementById('pfFreight').value = price;
+  cxLoad(); refreshDepositMini();
+  showToast('✓ Navlun proformaya aktarıldı: '+price.toFixed(2)+' '+currency+(q.cur!==currency?' ('+q.price+' '+q.cur+' çevrildi)':'')+' · '+termEl.value);
+}
+
 function renderFreightQuotes() {
   const el = document.getElementById('freight-list');
   if(!el) return;
@@ -4095,7 +4161,7 @@ function renderFreightQuotes() {
       html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 10px;border-bottom:1px solid var(--border-light);font-size:11px;">'
         +'<span>'+q.date+(q.forwarder?' \u00b7 '+q.forwarder:'')+'</span>'
         +'<span style="display:flex;align-items:center;gap:8px;"><strong>'+sym+q.price.toLocaleString()+'</strong>'+trend
-        +'<button class="hist-del-btn" onclick="deleteFreightQuote('+q._i+')">\u00d7</button></span></div>';
+        +'<button class="btn btn-ghost btn-sm" style="font-size:10px;padding:2px 8px;" onclick="applyFreightQuote('+q._i+')">→ Proformaya</button>'+'<button class="hist-del-btn" onclick="deleteFreightQuote('+q._i+')">\u00d7</button></span></div>';
     });
     html += '</div>';
   });
