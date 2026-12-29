@@ -74,6 +74,7 @@ function render() {
 
   let body = '';
   Object.entries(CATALOG).forEach(function([catName, catData]){
+    if(catData.internal) return;
     let catHtml = '';
     Object.entries(catData.series||{}).forEach(function([sn, sd]){
       const cards = (sd.items||[]).map(function(item){

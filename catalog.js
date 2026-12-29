@@ -321,7 +321,13 @@ const CATALOG = {
       {id:'ATINA-SET-311',name:'Atina Sofa Set (Three Seater+2×Bergere)',eur:906,usd:1045,bundled:true},
     ]},
   }
-}};
+},
+  'Freight': { icon:'🚢', internal:true, series: {
+    'FREIGHT': { badge:'HİZMET', items:[
+      {id:'CONT-FREIGHT',name:'Container Freight',eur:0,usd:0},
+    ]},
+  }}
+};
 
 const TL_PRICES = {
   // ═══ ROMA YATAK ODASI ═══
@@ -378,6 +384,7 @@ const TL_PRICES = {
   'ROMA-MOD-2S': 17799, 'ROMA-MOD-CRN': 8343, 'ROMA-MOD-80': 8900, 'ROMA-MOD-90': 8900, 'ROMA-MOD-POUF': 2225,
   // ═══ 3+1+1 SET (3'lü + 2 berjer, birim fiyat toplamı) ═══
   'ROMA-SET-311': 50000, 'OSAKA-SET-311': 50000, 'TOKYO-SET-311': 50000, 'IST-SET-311': 48050, 'LION-SET-311': 48050, 'MIRAY-SET-311': 43000, 'VER-SET-311': 50000, 'DIVA-SET-311': 43000, 'NAPOLI-SET-311': 48050, 'ATINA-SET-311': 48050,
+  'CONT-FREIGHT': 0,
 };
 
 // Baza farkı (iskontosuz, ayrı kalem): 160 karyola +3700 ₺, 180 karyola +5250 ₺

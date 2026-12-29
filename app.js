@@ -1906,8 +1906,21 @@ function migrateFabricsField(items) {
 function addItem(id) {
   const item = findItem(id); if(!item) return;
 
-  const lp = getP(item) ?? (currency==='EUR'?item.usd:item.eur);
+  let lp = getP(item) ?? (currency==='EUR'?item.usd:item.eur);
   if(lp===null||lp===undefined) { showToast('No price in this currency'); return; }
+  let freightMoved = 0;
+  if(id==='CONT-FREIGHT') {
+    // Container sekmesinde / Details'te girilmiş navlun + konteyner bedeli varsa kalem fiyatı olarak al
+    // (çift saymamak için o alanları sıfırla)
+    const fEl=document.getElementById('pfFreight'), cEl=document.getElementById('pfContainerFee');
+    freightMoved = (parseFloat(fEl?.value)||0) + (parseFloat(cEl?.value)||0);
+    if(freightMoved>0) {
+      lp = Math.round(freightMoved*100)/100;
+      if(fEl) fEl.value=''; if(cEl) cEl.value='';
+      if(typeof cxLoad==='function') cxLoad();
+      if(typeof refreshDepositMini==='function') refreshDepositMini();
+    }
+  }
   const autoCbm = CBM_DATA[id] || 0;
   // Inherit current global discount unless this item is discount-exempt
   const gd = parseFloat(document.getElementById('discVal')?.value) || 0;
@@ -1917,7 +1930,7 @@ function addItem(id) {
   const initFabrics = isMultiFab ? (pieceLabels.length ? pieceLabels.map(()=>'') : ['']) : null;
   orderItems.push({id, name:item.name, listPrice:lp, unitPrice:up, qty:1, cbm:autoCbm, bundled:item.bundled||false, fabric:'', fabrics: initFabrics, fabricOpen:isFabricCategoryItem(id)});
   renderOrder();
-  showToast('✓ Added: '+item.name.split(' ').slice(0,4).join(' ')+(isNoDiscountItem(id)&&gd>0?' (iskontosuz)':''));
+  showToast(freightMoved>0 ? ('✓ Container Freight eklendi: '+lp.toFixed(2)+' (Container sekmesindeki navlun/konteyner bedeli kaleme taşındı)') : ('✓ Added: '+item.name.split(' ').slice(0,4).join(' ')+(isNoDiscountItem(id)&&gd>0?' (iskontosuz)':'')+(id==='CONT-FREIGHT'?' — fiyatı satırdan gir':'')));
 }
 
 function getNoteTemplateHtml(idx) {
@@ -2082,7 +2095,8 @@ function isNoDiscountItem(id) {
   if(!id) return false;
   return /-CHR$/.test(id)          // sandalye (SANDALYE — iskonto uygulanmaz)
       || /-BAZA/.test(id)           // baza farkı kalemleri
-      || id === 'VER-SEHPA';        // Verona ilave kollu sehpa
+      || id === 'VER-SEHPA'
+      || id === 'CONT-FREIGHT';        // Verona ilave kollu sehpa
 }
 
 function applyDiscount() {
@@ -2720,7 +2734,7 @@ function showSummary() {
   const now = new Date().toLocaleDateString('tr-TR',{year:'numeric',month:'long',day:'numeric'});
   const piNo = document.getElementById('piNumber')?.value||'—';
   const buyer = document.getElementById('buyerCompany')?.value||'—';
-  const isSofa = orderItems.every(i=>SOFA_SUFFIXES.some(s=>i.id.endsWith('-'+s)));
+  const isSofa = nonServiceItems(orderItems).every(i=>SOFA_SUFFIXES.some(s=>i.id.endsWith('-'+s)));
   const mode = isSofa?'🛋 Sofa':'📦 Mobilya';
 
   // Rows
@@ -3003,6 +3017,8 @@ function updateLogoPreview() {
 // ============================================================
 
 
+function isServiceItem(id) { return id==='CONT-FREIGHT'; }
+function nonServiceItems(arr) { return (arr||[]).filter(function(i){ return !isServiceItem(i.id); }); }
 function isSofaItem(itemId) {
   return SOFA_SUFFIXES.some(function(s){ return itemId.endsWith('-'+s); });
 }
@@ -3017,7 +3033,8 @@ function getSofaUnitCBM(itemId) {
 }
 function detectMode() {
   if(!orderItems.length) return 'furniture';
-  return orderItems.every(function(i){ return isSofaItem(i.id); }) ? 'sofa' : 'furniture';
+  const _ns = nonServiceItems(orderItems);
+  return (_ns.length && _ns.every(function(i){ return isSofaItem(i.id); })) ? 'sofa' : 'furniture';
 }
 
 
@@ -3036,7 +3053,7 @@ function getPfLogoHtml() {
 // CONTAINER HELPER
 // ============================================================
 function buildContainerHTML(furnitureCBM) {
-  const pfIsSofa = orderItems.every(function(i){ return SOFA_SUFFIXES.some(function(s){ return i.id.endsWith('-'+s); }); });
+  const pfIsSofa = nonServiceItems(orderItems).every(function(i){ return SOFA_SUFFIXES.some(function(s){ return i.id.endsWith('-'+s); }); });
   let pfCBM = 0;
   if(pfIsSofa) { orderItems.forEach(function(i){ pfCBM += getSofaUnitCBM(i.id)*i.qty; }); }
   else { pfCBM = furnitureCBM; }
@@ -3114,7 +3131,7 @@ function buildTruckHTML(cbm, bestVehicle) {
 }
 
 function buildTechTableHTML() {
-  const items = orderItems;
+  const items = nonServiceItems(orderItems);
   if(!items.length) return '';
   const totalQty  = items.reduce(function(s,i){ return s+i.qty; }, 0);
   const cbmOf = function(i){ return ((typeof CBM_DATA!=='undefined' && CBM_DATA[i.id]!=null) ? CBM_DATA[i.id] : (i.cbm||0)) || 0; };
